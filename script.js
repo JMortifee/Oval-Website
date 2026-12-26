@@ -5,6 +5,9 @@
 (function () {
   'use strict';
 
+  // Web address from your form service (such as Formspree). Until this is set, the form cannot send.
+  const FORM_ENDPOINT = '';
+
   document.documentElement.classList.remove('no-js');
 
   const header = document.querySelector('.site-header');
@@ -49,7 +52,7 @@
 
     // Reset menu state when resizing to desktop
     window.addEventListener('resize', function () {
-      if (window.innerWidth > 860) {
+      if (window.innerWidth > 960) {
         setMenu(false);
       }
     });
@@ -170,7 +173,7 @@
         // Optional field, but if provided must look like a UK number
         validate: function (v) {
           if (!v.trim()) return true;
-          const digits = v.replace(/[\s()+-]/g, '');
+          const digits = v.replace('(0)', '').replace(/[\s()+-]/g, '');
           return /^(0|44)\d{9,10}$/.test(digits);
         },
         message: 'Please enter a valid UK phone number, or leave it blank.'
@@ -230,6 +233,13 @@
       });
     });
 
+    function finish(message, sent) {
+      statusEl.textContent = message;
+      statusEl.classList.add(sent ? 'success' : 'failure');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Send My Enquiry';
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       statusEl.textContent = '';
@@ -241,19 +251,6 @@
         const ok = validateField(name);
         if (!ok && !firstInvalid) firstInvalid = getField(name);
       });
-
-      // Privacy consent check
-      const consent = document.getElementById('privacy-consent');
-      const consentWrap = consent && consent.closest('.field');
-      const consentError = form.querySelector('[data-error-for="privacy"]');
-      if (consent && !consent.checked) {
-        if (consentWrap) consentWrap.classList.add('has-error');
-        if (consentError) consentError.textContent = 'Please agree to the privacy policy to send your enquiry.';
-        if (!firstInvalid) firstInvalid = consent;
-      } else if (consentWrap) {
-        consentWrap.classList.remove('has-error');
-        if (consentError) consentError.textContent = '';
-      }
 
       if (firstInvalid) {
         firstInvalid.focus();
@@ -279,70 +276,24 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'Sending...';
 
-      // ---------------------------------------------------------
-      // DEMO MODE: replace this block with a real submission.
-      // Options: a form handler such as Formspree / Netlify Forms,
-      // or a fetch() call to your own backend endpoint.
-      //
-      // Example:
-      // fetch('https://formspree.io/f/your-id', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      //   body: JSON.stringify(data)
-      // }).then(...)
-      // ---------------------------------------------------------
-      setTimeout(function () {
-        console.info('Enquiry data (demo):', data);
-        statusEl.textContent = 'Thank you! Diolch. We\u2019ll be in touch within one working day.';
-        statusEl.classList.add('success');
+      // Never tell a visitor their enquiry was sent unless it was.
+      if (!FORM_ENDPOINT) {
+        finish('Sorry, our online form isn\u2019t switched on yet, so your enquiry has not been sent.', false);
+        return;
+      }
+
+      fetch(FORM_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(data)
+      }).then(function (res) {
+        if (!res.ok) throw new Error('Form service returned ' + res.status);
         form.reset();
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Send My Enquiry';
-      }, 800);
-    });
-  }
-
-  /* ---------- Privacy popup ---------- */
-  const privacyPopup = document.getElementById('privacy-popup');
-  const PRIVACY_KEY = 'ovalPrivacyNoticeSeen';
-
-  if (privacyPopup && typeof privacyPopup.showModal === 'function') {
-    function openPrivacy() {
-      if (!privacyPopup.open) privacyPopup.showModal();
-    }
-
-    function closePrivacy() {
-      privacyPopup.close();
-    }
-
-    // Remember the choice so the popup only shows once per browser
-    privacyPopup.addEventListener('close', function () {
-      try { localStorage.setItem(PRIVACY_KEY, '1'); } catch (err) { /* storage unavailable */ }
-    });
-
-    // Show once, after a short pause, on a first visit
-    let alreadySeen = false;
-    try { alreadySeen = localStorage.getItem(PRIVACY_KEY) === '1'; } catch (err) { /* ignore */ }
-
-    if (!alreadySeen) {
-      setTimeout(openPrivacy, 2500);
-    }
-
-    // Any element with data-open-privacy opens the popup
-    document.querySelectorAll('[data-open-privacy]').forEach(function (el) {
-      el.addEventListener('click', function (e) {
-        e.preventDefault();
-        openPrivacy();
+        finish('Thank you! Diolch. We\u2019ll be in touch within one working day.', true);
+      }).catch(function (err) {
+        console.error(err);
+        finish('Sorry, your enquiry could not be sent. Please try again, or call or email us.', false);
       });
-    });
-
-    privacyPopup.querySelectorAll('[data-close-privacy]').forEach(function (btn) {
-      btn.addEventListener('click', closePrivacy);
-    });
-
-    // Clicking the backdrop closes the popup
-    privacyPopup.addEventListener('click', function (e) {
-      if (e.target === privacyPopup) closePrivacy();
     });
   }
 })();

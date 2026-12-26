@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="index, follow">
+  <!-- Placeholder details: delete this line when the site goes live -->
+  <meta name="robots" content="noindex">
   <title>Privacy Policy | Oval Services Ltd</title>
 
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="apple-touch-icon" href="images/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 
   <style>
@@ -77,7 +80,6 @@
       display: inline-block;
       margin-bottom: 1.5rem;
       font-weight: 600;
-      color: var(--orange);
     }
   </style>
 </head>
@@ -86,9 +88,13 @@
   <header class="site-header">
     <div class="container nav-wrap">
       <a href="index.html" class="brand" aria-label="Oval Services Ltd home">
-        <img src="images/logo.png" alt="Oval Services Ltd logo" class="brand-logo">
+        <img src="images/logo.png" alt="Oval Services Ltd logo" class="brand-logo" width="718" height="160">
       </a>
-      <nav class="site-nav" aria-label="Main navigation">
+      <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav id="site-nav" class="site-nav" aria-label="Main navigation">
         <ul>
           <li><a href="index.html#services">Services</a></li>
           <li><a href="index.html#contact">Contact</a></li>
@@ -131,7 +137,7 @@
           <li>Registered in Wales, company number [00000000]</li>
           <li>Registered office: [Full address], Cardiff, CF[XX XXX]</li>
           <li>Email: <a href="mailto:info@ovalservices.co.uk">info@ovalservices.co.uk</a></li>
-          <li>Phone: <a href="tel:+440000000000">029 0000 0000</a></li>
+          <li>Phone: <a href="tel:+442900000000">029 0000 0000</a></li>
         </ul>
         <p>
           We are registered with the Information Commissioner&rsquo;s Office (ICO) under registration number [ZA000000].
@@ -244,11 +250,6 @@
           Our website loads fonts from Google Fonts. When your browser requests these fonts, Google may log your IP address. You can
           find out more in Google&rsquo;s privacy policy at <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.
         </p>
-        <p>
-          Your browser may store a small record to remember that you have seen our privacy notice. This is stored only on your device
-          and contains no personal information.
-        </p>
-
         <h2>8. Your rights</h2>
         <p>Under UK data protection law you have the right to:</p>
         <ul>
@@ -296,7 +297,7 @@
         <ul>
           <li>Oval Services Ltd</li>
           <li>Email: <a href="mailto:info@ovalservices.co.uk">info@ovalservices.co.uk</a></li>
-          <li>Phone: <a href="tel:+440000000000">029 0000 0000</a></li>
+          <li>Phone: <a href="tel:+442900000000">029 0000 0000</a></li>
         </ul>
       </div>
     </section>
@@ -310,8 +311,6 @@
     </div>
   </footer>
 
-  <script>
-    document.getElementById('year').textContent = new Date().getFullYear();
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>

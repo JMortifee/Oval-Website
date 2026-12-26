@@ -7,12 +7,13 @@
 :root {
   --orange: #FF6A00;
   --orange-dark: #E05A00;
+  --orange-text: #B84A00; /* darker, so small text on white is readable */
   --orange-soft: #FFF1E6;
   --black: #111111;
   --charcoal: #1E1E1E;
   --grey-900: #2A2A2A;
   --grey-700: #555555;
-  --grey-500: #8A8A8A;
+  --grey-500: #6B6B6B;
   --grey-200: #E6E6E6;
   --grey-100: #F5F5F5;
   --white: #FFFFFF;
@@ -58,7 +59,7 @@ img {
 }
 
 a {
-  color: var(--orange-dark);
+  color: var(--orange-text);
   text-decoration: none;
   transition: color var(--transition);
 }
@@ -121,7 +122,7 @@ ul, ol {
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--orange-dark);
+  color: var(--orange-text);
   margin-bottom: 0.75rem;
 }
 
@@ -200,7 +201,7 @@ ul, ol {
 }
 
 .brand-logo {
-  height: 60px;
+  height: 44px;
   width: auto;
 }
 
@@ -241,7 +242,7 @@ ul, ol {
 }
 
 .site-nav a.active {
-  color: var(--orange-dark);
+  color: var(--orange-text);
 }
 
 .nav-toggle {
@@ -327,14 +328,15 @@ ul, ol {
 .hero-content {
   position: relative;
   z-index: 1;
-  max-width: 760px;
 }
 
-.hero .eyebrow {
+.hero .eyebrow,
+.section-dark .eyebrow {
   color: var(--orange);
 }
 
 .hero h1 {
+  max-width: 760px;
   color: var(--white);
   margin-bottom: 0.35em;
 }
@@ -744,7 +746,7 @@ ul, ol {
   font: inherit;
   font-size: 0.97rem;
   padding: 0.8rem 0.95rem;
-  border: 1.5px solid var(--grey-200);
+  border: 1.5px solid #8A8A8A;
   border-radius: 8px;
   background: var(--white);
   color: var(--black);
@@ -979,7 +981,7 @@ fieldset.field {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   :root {
     --header-h: 74px;
   }
@@ -1036,7 +1038,7 @@ fieldset.field {
 
 @media (max-width: 600px) {
   .brand-logo {
-    height: 40px;
+    height: 36px;
   }
 
   .form-row {
@@ -1060,61 +1062,6 @@ fieldset.field {
   }
 }
 
-/* ---------- Privacy popup ---------- */
-.privacy-popup {
-  border: 0;
-  border-radius: var(--radius);
-  padding: 0;
-  max-width: 480px;
-  width: calc(100% - 2rem);
-  box-shadow: var(--shadow-md);
-  border-top: 5px solid var(--orange);
-}
-
-.privacy-popup::backdrop {
-  background: rgba(0, 0, 0, 0.6);
-}
-
-.privacy-popup-inner {
-  padding: 2rem;
-}
-
-.privacy-popup h2 {
-  font-size: 1.7rem;
-}
-
-.privacy-popup ul {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1.5rem;
-}
-
-.privacy-popup li {
-  position: relative;
-  padding-left: 1.4rem;
-  margin-bottom: 0.6rem;
-  color: var(--grey-700);
-  font-size: 0.97rem;
-}
-
-.privacy-popup li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.55em;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--orange);
-}
-
-.privacy-popup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: flex-end;
-}
-
 .btn-outline-dark {
   background: transparent;
   color: var(--black);
@@ -1126,26 +1073,96 @@ fieldset.field {
   color: var(--white);
 }
 
-.consent-label {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
+/* ---------- FAQ ---------- */
+.faq {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.faq details {
+  border-bottom: 1px solid var(--grey-200);
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--black);
+}
+
+.faq summary {
+  padding: 1.25rem 0;
+  font-family: var(--font-heading);
+  font-size: 1.12rem;
+}
+
+summary::marker {
+  color: var(--orange-text);
+}
+
+.faq p {
+  color: var(--grey-700);
+  padding-bottom: 0.5rem;
+}
+
+.sector-note {
+  margin: 2.5rem 0 0;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+/* ---------- Short form ---------- */
+.more-details {
+  margin-bottom: 1.4rem;
+}
+
+.more-details summary {
+  padding: 0.75rem 0;
+}
+
+.form-note {
   font-size: 0.9rem;
   color: var(--grey-700);
-  cursor: pointer;
-  margin: 0;
-  font-weight: 400;
+  margin: 0 0 1.1rem;
 }
 
-.consent-label input {
-  accent-color: var(--orange);
-  width: 18px;
-  height: 18px;
-  margin-top: 3px;
-  flex-shrink: 0;
+.btn + .form-note {
+  margin: 1rem 0 0;
+  text-align: center;
 }
 
-.consent-label a {
-  font-weight: 600;
+.form-note a {
   text-decoration: underline;
+}
+
+/* ---------- Phone action bar ---------- */
+.action-bar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .action-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 95;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    padding: 0.7rem 1.25rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    background: var(--white);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.14);
+  }
+
+  .action-bar .btn {
+    padding: 0.75rem 1rem;
+    box-shadow: none;
+  }
+
+  /* room for the bar, only on the page that has one */
+  body:has(.action-bar) .site-footer {
+    padding-bottom: 5rem;
+  }
+
+  body:has(.action-bar) .back-to-top {
+    bottom: 6rem;
+  }
 }
