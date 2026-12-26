@@ -6,6 +6,7 @@
   'use strict';
 
   // Web address from your form service (such as Formspree). Until this is set, the form cannot send.
+  // When this is set, name the form service in section 5 of privacy.html.
   const FORM_ENDPOINT = '';
 
   document.documentElement.classList.remove('no-js');
