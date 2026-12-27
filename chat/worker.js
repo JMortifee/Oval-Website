@@ -3,11 +3,11 @@ const fail = (status, error) => json({ error }, status);
 
 class BadInput extends Error {}
 
-async function readBody(request) {
+async function readBody(request, max = 10000) {
   // Asking for JSON also stops other websites posting here with a plain form.
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new BadInput('Expected JSON.');
   const raw = await request.text();
-  if (raw.length > 10000) throw new BadInput('That message is too long.');
+  if (raw.length > max) throw new BadInput('That message is too long.');
   let body = null;
   try { body = JSON.parse(raw); } catch { /* handled below */ }
   if (!body || typeof body !== 'object') throw new BadInput('Expected JSON.');
@@ -31,7 +31,7 @@ const getMessages = async (db, chatId, after = 0) =>
   (await db.prepare('SELECT id, who, text, at FROM messages WHERE chat_id = ? AND id > ? ORDER BY id').bind(chatId, after).all()).results
     .map((m) => ({ ...m, closing: m.who === 'oval' && m.text === CLOSED }));
 
-const getChat = (db, id) => db.prepare('SELECT id, name, contact, created, blocked FROM chats WHERE id = ?').bind(id).first();
+const getChat = (db, id) => db.prepare('SELECT id, name, contact, created, blocked, topic_id FROM chats WHERE id = ?').bind(id ?? null).first();
 
 /* ---------- Spam checks ---------- */
 
@@ -103,33 +103,84 @@ async function alertOval(env, chatId, text) {
   }
 }
 
-// Telegram calls this when Oval sends the bot a message.
+const isClosing = (text) => /^\/close(@\w+)?$/i.test(text.trim());
+
+async function saveReply(env, chatId, message) {
+  // Telegram repeats a message if it thinks we missed it, so each one is only saved once.
+  const { meta } = await env.DB.prepare("INSERT OR IGNORE INTO messages (chat_id, who, text, at, telegram_id) VALUES (?, 'oval', ?, ?, ?)")
+    .bind(chatId, isClosing(message.text) ? CLOSED : message.text, new Date().toISOString(), message.message_id).run();
+  await env.DB.prepare('UPDATE chats SET seen_id = (SELECT MAX(id) FROM messages WHERE chat_id = ?1) WHERE id = ?1').bind(chatId).run();
+  await telegram(env, 'setMessageReaction', { message_id: message.message_id, reaction: [{ type: 'emoji', emoji: '\u{1F44D}' }] })
+    .catch((err) => console.error(err)); // the thumbs up is only a nicety
+  return meta.changes > 0;
+}
+
+// Oval typed outside a customer's topic, was asked who it was for, and has now pressed a name.
+async function pickedCustomer(env, press) {
+  if (String(press.from?.id) !== env.TELEGRAM_CHAT || !press.message) return;
+  const typed = press.message.reply_to_message;
+  let chat = await getChat(env.DB, press.data);
+  if (chat && typed?.text) {
+    const isNew = await saveReply(env, chat.id, typed);
+    // Two quick presses only send once, so say who really got it.
+    chat = await env.DB.prepare('SELECT c.name, c.topic_id FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.telegram_id = ?').bind(typed.message_id).first();
+    if (isNew && chat.topic_id) {
+      // Copy it into their topic, so the whole conversation is in one place.
+      await telegram(env, 'sendMessage', {
+        message_thread_id: chat.topic_id,
+        text: isClosing(typed.text) ? 'You closed this chat.' : `You: ${typed.text}`,
+        disable_notification: true,
+        link_preview_options: { is_disabled: true },
+      }).catch((err) => console.error(err)); // the customer already has it
+    }
+  } else {
+    chat = null;
+  }
+  await telegram(env, 'editMessageText', {
+    message_id: press.message.message_id,
+    text: !chat ? 'Not sent. That chat or message is no longer there.' : isClosing(typed.text) ? `Closed ${chat.name}'s chat.` : `Sent to ${chat.name}.`,
+    ...(chat?.topic_id && { reply_markup: { inline_keyboard: [[{ text: `Open ${chat.name.slice(0, 40)}'s topic`, url: `https://t.me/${press.message.from.username}/${chat.topic_id}` }]] } }),
+  });
+  await telegram(env, 'answerCallbackQuery', { callback_query_id: press.id }).catch((err) => console.error(err)); // only stops the button spinning
+}
+
+// Telegram calls this when Oval sends the bot a message or presses one of its buttons.
 async function fromTelegram(request, env) {
   if (!env.TELEGRAM_SECRET || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.TELEGRAM_SECRET) return fail(403, 'Not allowed.');
-  const { message } = await readBody(request);
+  const { message, callback_query: press } = await readBody(request, 100000);
+  if (press) {
+    await pickedCustomer(env, press);
+    return json({ ok: true });
+  }
   // Anyone can find a bot and write to it, so only Oval's own Telegram counts.
   if (!message || String(message.chat?.id) !== env.TELEGRAM_CHAT) return json({ ok: true });
 
-  const answer = (text) => telegram(env, 'sendMessage', { text, message_thread_id: message.message_thread_id, reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } });
+  const answer = (text, extra) => telegram(env, 'sendMessage', { text, message_thread_id: message.message_thread_id, reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true }, ...extra });
   if (!message.text && Object.keys(message).some((key) => key.startsWith('forum_topic_'))) return json({ ok: true }); // Telegram's own notes
+  if (!message.text || message.text.length > 2000) {
+    await answer(message.text ? 'Not sent. Please keep it under 2,000 characters.' : 'Not sent. The website chat can only show text.');
+    return json({ ok: true });
+  }
+  if (message.text.startsWith('/') && !isClosing(message.text)) {
+    await answer('Not sent, because it starts with a /. To close a chat, send /close.');
+    return json({ ok: true });
+  }
   const topic = message.message_thread_id &&
     await env.DB.prepare('SELECT id AS chat_id FROM chats WHERE topic_id = ?').bind(message.message_thread_id).first();
   const alert = topic || message.reply_to_message &&
     await env.DB.prepare('SELECT chat_id FROM alerts WHERE telegram_id = ?').bind(message.reply_to_message.message_id).first();
-  const closing = /^\/close(@\w+)?$/i.test(message.text?.trim());
-  if (!alert) {
-    await answer('Not sent. To answer a customer, open their topic and type there, or reply to one of their messages.');
-  } else if (!message.text || message.text.length > 2000) {
-    await answer(message.text ? 'Not sent. Please keep it under 2,000 characters.' : 'Not sent. The website chat can only show text.');
-  } else if (message.text.startsWith('/') && !closing) {
-    await answer('Not sent, because it starts with a /. To close this chat, send /close.');
-  } else {
-    // Telegram repeats a message if it thinks we missed it, so each one is only saved once.
-    await env.DB.prepare("INSERT OR IGNORE INTO messages (chat_id, who, text, at, telegram_id) VALUES (?, 'oval', ?, ?, ?)")
-      .bind(alert.chat_id, closing ? CLOSED : message.text, new Date().toISOString(), message.message_id).run();
-    await env.DB.prepare('UPDATE chats SET seen_id = (SELECT MAX(id) FROM messages WHERE chat_id = ?1) WHERE id = ?1').bind(alert.chat_id).run();
-    await telegram(env, 'setMessageReaction', { message_id: message.message_id, reaction: [{ type: 'emoji', emoji: '\u{1F44D}' }] })
-      .catch((err) => console.error(err)); // the thumbs up is only a nicety
+  if (alert) {
+    await saveReply(env, alert.chat_id, message);
+    return json({ ok: true });
+  }
+  const { results } = await env.DB.prepare(`
+    SELECT c.id, c.name, c.contact FROM chats c WHERE c.blocked = 0
+    ORDER BY (SELECT MAX(id) FROM messages WHERE chat_id = c.id) DESC LIMIT 5`).all();
+  if (!results.length) await answer('Not sent. There are no website chats yet.');
+  else {
+    await answer(isClosing(message.text) ? 'Which chat do you want to close?' : 'Not sent yet. Who is this for?', {
+      reply_markup: { inline_keyboard: results.map((c) => [{ text: `${c.name} (${c.contact})`.slice(0, 60), callback_data: c.id }]) },
+    });
   }
   return json({ ok: true });
 }
@@ -208,23 +259,38 @@ async function inbox(request, db, id, action) {
   return json({ ok: true }, 201);
 }
 
+async function route(request, env, ctx, url) {
+  const [, top, area, id, action] = url.pathname.split('/');
+  if (top !== 'api') return env.ASSETS.fetch(request);
+  try {
+    if (action === undefined && area === 'chat') return await customer(request, env, ctx, id, Number(url.searchParams.get('after')) || 0);
+    if (id === undefined && area === 'telegram' && request.method === 'POST') return await fromTelegram(request, env);
+    if ([undefined, 'block', 'close'].includes(action) && area === 'inbox') {
+      // shortcut: only opens on this computer (start-dev.sh sets this), add Cloudflare Access login before it goes live
+      if (env.INBOX_OPEN !== 'yes') return fail(403, 'Please sign in.');
+      return await inbox(request, env.DB, id, action);
+    }
+    return fail(404, 'Not found.');
+  } catch (err) {
+    if (err instanceof BadInput) return fail(400, err.message);
+    console.error(err);
+    return fail(500, 'Something went wrong. Please try again.');
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const [, , area, id, action] = url.pathname.split('/');
-    try {
-      if (action === undefined && area === 'chat') return await customer(request, env, ctx, id, Number(url.searchParams.get('after')) || 0);
-      if (id === undefined && area === 'telegram' && request.method === 'POST') return await fromTelegram(request, env);
-      if ([undefined, 'block', 'close'].includes(action) && area === 'inbox') {
-        // shortcut: only opens on this computer (start-dev.sh sets this), add Cloudflare Access login before it goes live
-        if (env.INBOX_OPEN !== 'yes') return fail(403, 'Please sign in.');
-        return await inbox(request, env.DB, id, action);
-      }
-      return fail(404, 'Not found.');
-    } catch (err) {
-      if (err instanceof BadInput) return fail(400, err.message);
-      console.error(err);
-      return fail(500, 'Something went wrong. Please try again.');
+    if (url.protocol === 'http:' && url.hostname !== 'localhost') {
+      // Plain http can be read by anyone on the same Wi-Fi.
+      url.protocol = 'https:';
+      return Response.redirect(url.href, 308);
     }
+    const res = await route(request, env, ctx, url);
+    const safe = new Response(res.body, res);
+    safe.headers.set('Strict-Transport-Security', 'max-age=31536000'); // browsers then go straight to https
+    safe.headers.set('X-Frame-Options', 'DENY'); // no other site can show ours inside its own page
+    safe.headers.set('X-Content-Type-Options', 'nosniff');
+    return safe;
   },
 };

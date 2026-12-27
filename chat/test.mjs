@@ -71,7 +71,18 @@ try {
     assert.deepEqual(await texts(id), ['Hello', 'Hi Sarah'], 'one reply, from Oval only, to the right customer');
     assert.deepEqual(await texts(other.id), ['Hello'], 'and nobody else sees it');
     await tell({ message_id: 8, text: 'no reply' });
-    assert.match(sent.at(-1).text, /^Not sent/, 'a message that is not a reply is explained');
+    const asked = sent.at(-1);
+    assert.match(asked.text, /Who is this for/, 'a message typed outside a topic asks who it is for');
+    assert.ok(asked.reply_markup.inline_keyboard.some(([b]) => b.callback_data === other.id), 'and offers the customers');
+    const press = (from, data, typed = { message_id: 8, text: 'no reply' }) => call('/telegram', { update_id: 2, callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 50, from: { username: 'bot' }, reply_to_message: typed } } }, { 'X-Telegram-Bot-Api-Secret-Token': 'S' });
+    await press(666, other.id);
+    assert.deepEqual(await texts(other.id), ['Hello'], 'a stranger pressing a button does nothing');
+    await press(42, other.id);
+    await press(42, id);
+    assert.deepEqual(await texts(other.id), ['Hello', 'no reply'], 'pressing a name sends it to that customer');
+    assert.deepEqual(await texts(id), ['Hello', 'Hi Sarah'], 'once only, and to nobody else');
+    await press(42, 'gone', { message_id: 60, text: 'x' });
+    assert.match(sent.filter((s) => s.method === 'editMessageText').at(-1).text, /^Not sent/, 'a chat that has gone is explained');
     await tell({ ...about, message_id: 9, photo: [] });
     assert.match(sent.at(-1).text, /only show text/, 'so is a photo');
 
@@ -98,6 +109,10 @@ try {
     assert.equal((await call('/chat/' + three[2], { text: 'One more thing' })).status, 201);
     await wait(300);
     assert.deepEqual([sent.at(-1).message_thread_id, sent.at(-1).text], [threads[2], 'One more thing'], 'replying carries on in the same topic');
+    await press(42, three[0], { message_id: 25, text: 'For Ann' });
+    await press(42, three[0], { message_id: 25, text: 'For Ann' });
+    assert.deepEqual(await texts(three[0]), ['Hello', 'For Ann']);
+    assert.deepEqual(sent.filter((s) => s.text === 'You: For Ann').map((s) => s.message_thread_id), [threads[0]], 'a message sent by button is copied into the topic once');
     await call('/chat/' + three[1], { text: 'Thanks' });
     await wait(300);
     assert.deepEqual([sent.at(-1).message_thread_id, sent.at(-1).text], [threads[1], 'Thanks'], 'their next message stays in their topic');

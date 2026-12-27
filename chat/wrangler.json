@@ -3,12 +3,25 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
-  "assets": { "directory": "..", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "..", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [{ "binding": "DB", "database_name": "oval-chats", "database_id": "local-only" }],
   "ratelimits": [
     { "name": "NEW_CHATS", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } },
     { "name": "MESSAGES", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
   "dev": { "ip": "localhost", "port": 8788 },
-  "send_metrics": false
+  "send_metrics": false,
+  "env": {
+    "online": {
+      "name": "oval-website-test",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": { "TURNSTILE_SITE_KEY": "0x4AAAAAAHDaGqOwIIHTnwM7" },
+      "d1_databases": [{ "binding": "DB", "database_name": "oval-chats-test", "database_id": "207c4b89-9a08-4a7f-9f5f-2a9592319f35" }],
+      "ratelimits": [
+        { "name": "NEW_CHATS", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
+        { "name": "MESSAGES", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } }
+      ]
+    }
+  }
 }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const vars = Object.fromEntries(readFileSync(new URL('.dev.vars', import.meta.url), 'utf8').split('\n').filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 // Topics give each customer their own thread, and /close goes in the bot's menu. Chats still work if either fails.
 for (const [method, body] of [
-  ['setMySettings', { has_topics_enabled: true }],
+  ['setMySettings', { has_topics_enabled: true, has_topic_sidebar: true }],
   ['setMyCommands', { commands: [{ command: 'close', description: 'Close this customer\u2019s chat' }] }],
 ]) {
   await fetch(`https://api.telegram.org/bot${vars.TELEGRAM_TOKEN}/${method}`, {
@@ -20,7 +20,7 @@ for (const [method, body] of [
 let offset = 0;
 for (;;) {
   try {
-    const res = await fetch(`https://api.telegram.org/bot${vars.TELEGRAM_TOKEN}/getUpdates?timeout=10&offset=${offset}&allowed_updates=["message"]`, {
+    const res = await fetch(`https://api.telegram.org/bot${vars.TELEGRAM_TOKEN}/getUpdates?timeout=10&offset=${offset}&allowed_updates=["message","callback_query"]`, {
       signal: AbortSignal.timeout(20000), // a dropped connection can otherwise sit silent for five minutes
     });
     const data = await res.json();
