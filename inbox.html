@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Customer chats | Oval Services</title>
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="inbox">
+  <header class="inbox-head">
+    <img src="images/logo.png" alt="Oval Services Ltd" width="718" height="160">
+    <h1>Customer chats</h1>
+  </header>
+  <p id="problem" class="inbox-problem" role="alert" hidden></p>
+  <main class="inbox-main">
+    <nav id="list" class="inbox-list" aria-label="Chats"></nav>
+    <section id="thread" class="inbox-thread" hidden>
+      <button type="button" id="back" class="inbox-back">&larr; All chats</button>
+      <h2 id="who"></h2>
+      <p>Phone or email: <a id="contact"></a> <button type="button" id="block" class="inbox-block">Block</button> <button type="button" id="close" class="inbox-block">Close chat</button></p>
+      <div id="log" class="chat-log" role="log"></div>
+      <form id="reply" class="chat-form">
+        <label for="text" class="visually-hidden">Your reply</label>
+        <textarea id="text" rows="3" maxlength="2000" placeholder="Type your reply" required></textarea>
+        <button class="btn btn-primary btn-small">Send reply</button>
+      </form>
+      <p class="inbox-tip">They'll see this on the website. If they don't answer, call or email them as well.</p>
+    </section>
+  </main>
+  <script src="chime.js"></script>
+  <script src="inbox.js"></script>
+</body>
+</html>

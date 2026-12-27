@@ -293,7 +293,7 @@
         finish('Thank you! Diolch. We\u2019ll be in touch within one working day.', true);
       }).catch(function (err) {
         console.error(err);
-        finish('Sorry, your enquiry could not be sent. Please try again, or call or email us.', false);
+        finish('Sorry, your enquiry could not be sent. Please try again, or email us.', false);
       });
     });
   }
